@@ -88,7 +88,7 @@ button.row{cursor:pointer;pointer-events:auto}
 .foot{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
 .it{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:14px;padding:10px 2px;border-top:1px solid #ffffff18;text-align:left}
 .it small{display:block;color:var(--soft);font-size:12px;margin-top:2px}
-.tree{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center}
+.tree{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;text-align:center}
 .overlay section.wide{width:min(1060px,98vw)}
 @media(max-width:520px){.node .d{display:none}.node .n{font-size:11px}}
 .tree h4{margin:0 0 8px;font-size:12px;color:var(--gold);font-weight:900}
@@ -191,7 +191,7 @@ const FINDS=[
   {n:'Schatztruhe ohne Boden',q:'Der Schatz ist durchgefallen.',r:3}
 ];
 const SELL=[7,9,10,14,4,6,3,16,15,11,12,1,2,13,0];
-const BRANCHES=['TRAGEN','HANDEL','SAMMLER','WERKZEUG','BETRIEB','HELFER','GLÜCK'];
+const BRANCHES=['TRAGEN','HANDEL','SAMMLER','WERKZEUG','BETRIEB','HELFER','GLÜCK','TEAM'];
 const SKILLS=[
   {id:'t1',b:0,name:'Rucksack+',desc:'Trägt 60 kg',cost:40},
   {id:'t2',b:0,name:'Kraftgürtel',desc:'Hebt bis 15 kg, trägt 85 kg',cost:110},
@@ -252,7 +252,16 @@ const SKILLS=[
   {id:'g2',b:6,name:'Sammlerglück',desc:'Fundstücke bringen doppelt Taler',cost:8000,star:1},
   {id:'g3',b:6,name:'Goldene Hand',desc:'Goldbarren doppelt so viel wert',cost:15000,star:2},
   {id:'g4',b:6,name:'Glückspilz',desc:'5 % Chance: ein Teil bringt das Zehnfache',cost:30000,star:3},
-  {id:'g5',b:6,name:'Sternschnuppe',desc:'25 % Chance auf einen Extra-Stern',cost:70000,star:6}
+  {id:'g5',b:6,name:'Sternschnuppe',desc:'25 % Chance auf einen Extra-Stern',cost:70000,star:6},
+  {id:'g6',b:6,name:'Schatzkarte',desc:'Radar zeigt auch Goldbarren',cost:110000,star:6},
+  {id:'g7',b:6,name:'Goldregen',desc:'3 % Chance: ein Goldbarren fällt extra in den Rucksack',cost:160000,star:8},
+  {id:'g8',b:6,name:'Jackpot',desc:'Glückstreffer bringen das 50-Fache',cost:250000,star:10},
+  {id:'k1',b:7,name:'Teamgeist',desc:'Verkauf +15 % pro Mitspieler online (bis +60 %)',cost:1500},
+  {id:'k2',b:7,name:'Funkgerät',desc:'Mitspieler immer auf dem Radar',cost:2500},
+  {id:'k3',b:7,name:'Teamstern',desc:'Findet ein Mitspieler einen Stern: +300 Taler für dich',cost:6000,star:1},
+  {id:'k4',b:7,name:'Kolonne',desc:'30 % schneller, wenn ein Mitspieler in der Nähe ist',cost:12000,star:2},
+  {id:'k5',b:7,name:'Gemeinschaftskasse',desc:'Neuer gemeinsamer Berg: Bonus 5.000 statt 500',cost:30000,star:3},
+  {id:'k6',b:7,name:'Bautrupp',desc:'Mitspieler in der Nähe: Magnet zieht doppelt so viele Teile',cost:70000,star:5}
 ];
 let save=null;try{save=JSON.parse(localStorage.getItem('l88save'))}catch(e){}
 if(!save||typeof save.coins!=='number')save={coins:0,bag:[],skills:[]};
@@ -280,7 +289,8 @@ const botCount=()=>has('r5')?12:has('r4')?6:has('r2')?2:has('r1')?1:0,botEvery=(
 const jumpV=()=>has('s7')?10:has('s6')?8:5.2;
 const radarTime=()=>has('s3')?14000:6500;
 const radarCool=()=>has('s3')?8000:18000;
-const priceOf=t=>Math.round(PRICE[t]*priceMul()*(t===7&&has('g3')?2:1));
+const teamMul=()=>{if(!has('k1'))return 1;try{return 1+.15*Math.min(4,MP.count)}catch(e){return 1}};
+const priceOf=t=>Math.round(PRICE[t]*priceMul()*teamMul()*(t===7&&has('g3')?2:1));
 const bagValue=()=>save.bag.reduce((a,n,i)=>a+n*priceOf(i),0);
 const kgTxt=n=>(Math.round(n*10)/10).toFixed(1).replace('.',',');
 const fits=o=>save.kg+o.kg<=cap()+1e-6;
@@ -737,7 +747,7 @@ function removeItem(o,kind){
 }
 // gemeinsamer Berg: ein anderer Spieler hat ein Teil genommen
 function goneRemote(i,stars){
-  const o=items[i];if(typeof stars==='number'){found=stars;save.heap3.stars=stars}
+  const o=items[i];if(typeof stars==='number'){if(has('k3')&&stars>found){save.coins+=300*(stars-found);say('Teamstern! Ein Mitspieler hat einen Stern gefunden · +300 Taler',1800);snd('cash')}found=stars;save.heap3.stars=stars}
   if(o&&!o.dead&&!o.fly){
     if(hl===o)highlight(null);
     o.fly={t:0,kind:'throw',x:o.col.x+o.ox,y:o.y,z:o.col.z+o.oz,k:1,vx:(Math.random()-.5)*2,vy:3,vz:(Math.random()-.5)*2};
@@ -749,7 +759,7 @@ function applyWorld(w){
   const fresh=!save.heap3||save.heap3.seed!==w.seed||!items.length;
   const wasOther=save.heap3&&save.heap3.seed!==w.seed&&MP.worldSeen;
   save.heap3={seed:w.seed,n:w.n|0,v:w.v|0||3,gone:(w.gone||[]).slice(),stars:w.stars|0};MP.worldSeen=true;
-  if(wasOther){const v=bagValue();save.coins+=v+500;save.bag=save.bag.map(()=>0);save.kg=0;snd('win');say('Alle Sterne gefunden! Rucksack verkauft (+'+fmt(v)+'), Bonus +500 · ein neuer gemeinsamer Berg ist da!',5000)}
+  if(wasOther){const v=bagValue(),bon=has('k5')?5000:500;save.coins+=v+bon;save.bag=save.bag.map(()=>0);save.kg=0;snd('win');say('Alle Sterne gefunden! Rucksack verkauft (+'+fmt(v)+'), Bonus +'+fmt(bon)+' · ein neuer gemeinsamer Berg ist da!',5000)}
   store();
   if(fresh){finished=false;flying.clear();moving.clear();highlight(null);buildHeap();linearize()}
   else{const gs=new Set(save.heap3.gone),cs=new Set();for(const o of items)if(gs.has(o.i)&&!o.dead){o.dead=true;o.fly=null;cs.add(o.col)}for(const cl of cs)restack(cl,true);for(const o of items)setM(o);for(const k in meshes)meshes[k].instanceMatrix.needsUpdate=true;rims.instanceMatrix.needsUpdate=true;found=save.heap3.stars;updateHeapR();updateStars()}
@@ -865,6 +875,8 @@ function radar(now){
   if(BELT.H){r.strokeStyle=beltDone()?'#7ee08f':'#ffffff60';r.lineWidth=3;r.beginPath();r.moveTo((BELT.H.x-P.x)*S,(BELT.H.z-P.z)*S);const e=BELT.H.clone().addScaledVector(BELT.dir,Math.min(BELT.L,BELT.built*SEG));r.lineTo((e.x-P.x)*S,(e.z-P.z)*S);r.stroke()}
   for(const s of SHOPS){r.fillStyle=s.kind==='sell'?'#4fd1c0':'#ff9b2e';r.fillRect((s.x-P.x)*S-7,(s.z-P.z)*S-7,14,14)}
   if(now<hintEnd&&has('g1'))for(const o of items)if(o.type===8&&!o.dead&&!o.fly){r.fillStyle='#c88bff';r.beginPath();r.arc((o.col.x-P.x)*S,(o.col.z-P.z)*S,4,0,TAU);r.fill()}
+  if(now<hintEnd&&has('g6'))for(const o of items)if(o.type===7&&!o.dead&&!o.fly){r.fillStyle='#ffe28a';r.fillRect((o.col.x-P.x)*S-3,(o.col.z-P.z)*S-2,6,4)}
+  if(has('k2'))for(const a of MP.av.values()){r.fillStyle=a.col||'#fff';r.strokeStyle='#000a';r.lineWidth=2;r.beginPath();r.arc((a.x-P.x)*S,(a.z-P.z)*S,5,0,TAU);r.fill();r.stroke()}
   if(now<hintEnd)for(const o of items)if(o.type===5&&!o.dead&&!o.fly){r.fillStyle='#ffcf45';r.beginPath();r.arc((o.col.x-P.x)*S,(o.col.z-P.z)*S,6,0,TAU);r.fill()}
   r.restore();r.fillStyle='#fff3dd';r.beginPath();r.moveTo(96,84);r.lineTo(89,104);r.lineTo(96,100);r.lineTo(103,104);r.closePath();r.fill()
 }
@@ -913,7 +925,8 @@ function grabStar(o){
     },1600)
   }
 }
-function pickup(o){if(has('g4')&&Math.random()<.05){const v=priceOf(o.type)*10;save.coins+=v;say('Glückstreffer! '+names[o.type]+' bringt +'+fmt(v)+' Taler',1800);snd('cash');moved++;removeItem(o,'bag');return}
+function pickup(o){if(has('g7')&&Math.random()<.03){save.bag[7]++;save.kg+=KG[7];say('Goldregen! Ein Goldbarren extra',1400)}
+  if(has('g4')&&Math.random()<.05){const v=priceOf(o.type)*(has('g8')?50:10);save.coins+=v;say('Glückstreffer! '+names[o.type]+' bringt +'+fmt(v)+' Taler',1800);snd('cash');moved++;removeItem(o,'bag');return}
   save.bag[o.type]++;save.kg+=o.kg;moved++;snd('move');removeItem(o,'bag');if(has('b3')&&full())remoteSell(true)}
 const _dir=new T.Vector3(),_to=new T.Vector3();
 function magnet(dt,now){
@@ -924,7 +937,7 @@ function magnet(dt,now){
   if(full()&&has('b3'))remoteSell(true);
   if(full()){if(now-fullWarned>1500){say('Rucksack voll! Verkauf beim Schrotthändler',1500);snd('no');fullWarned=now}return}
   camera.getWorldDirection(_dir);
-  const cone=has('m8')?.9:has('m5')?.6:has('m4')?.42:has('m2')?.3:.22,maxD=(reach()+(has('m4')?4:has('m2')?2.5:1.2))*(has('m8')?3:has('m5')?2:1);let best=null,bd=1e9;const pulls=has('m9')?16:has('m8')?8:has('m7')?4:has('m6')?2:1,cand=[];
+  const cone=has('m8')?.9:has('m5')?.6:has('m4')?.42:has('m2')?.3:.22,maxD=(reach()+(has('m4')?4:has('m2')?2.5:1.2))*(has('m8')?3:has('m5')?2:1);let best=null,bd=1e9;const pulls=(has('m9')?16:has('m8')?8:has('m7')?4:has('m6')?2:1)*(has('k6')&&mateNear(30)?2:1),cand=[];
   forNear(camera.position.x,camera.position.z,maxD,o=>{
     if((o.kg>magStrength()&&o.type!==7)||(o.type!==5&&o.type!==8&&!fits(o)&&!has('b3')))return;
     _to.set(o.col.x+o.ox-camera.position.x,o.y-camera.position.y,o.col.z+o.oz-camera.position.z);
@@ -1145,7 +1158,7 @@ function blocked(x,z){
 function movePlayer(dt){
   const f=(keys.w?1:0)-(keys.s?1:0)-(joy?joy.dy:0),rgt=(keys.d?1:0)-(keys.a?1:0)+(joy?joy.dx:0),m=Math.hypot(f,rgt);
   if(m>.08){
-    const sp=speed()*(keys.shift?1.35:1)*dt*Math.min(1,m)/m;
+    const sp=speed()*(has('k4')&&mateNear(25)?1.3:1)*(keys.shift?1.35:1)*dt*Math.min(1,m)/m;
     const fx=-sin(P.yaw),fz=-cos(P.yaw),rx=cos(P.yaw),rz=-sin(P.yaw);
     const dx=(fx*f+rx*rgt)*sp,dz=(fz*f+rz*rgt)*sp;
     // Stufen bis knapp einen Meter darf man hochsteigen, steilere Wände nicht
@@ -1406,6 +1419,7 @@ function mpSetPeers(list){ // list: [{id,s}] ohne mich
   for(const [id,a] of MP.av)if(!seen.has(id)){scene.remove(a.g);MP.av.delete(id)}
   MP.count=MP.av.size
 }
+function mateNear(d){for(const a of MP.av.values())if(Math.hypot(a.x-P.x,a.z-P.z)<d)return true;return false}
 function mpAvatar(st){
   // Arbeiter in Menschengestalt: Kopf mit Gesicht und Helm, Jacke in Spielerfarbe mit Reflexstreifen,
   // Arme und Beine an Gelenken, damit sie beim Laufen schwingen.
@@ -1422,8 +1436,8 @@ function mpAvatar(st){
   box(.42,.05,.3,refl,0,.2,0,torso);box(.38,.05,.28,refl,0,.06,0,torso);
   box(.3,.08,.2,jacket,0,.6,0,torso); // Kragen/Schultern
   // Kopf
-  const head=new T.Group();head.position.y=.78;torso.add(head);
-  cyl(.06,.07,.1,skin,0,-.06,0,head,8);
+  const head=new T.Group();head.position.y=.68;torso.add(head);
+  cyl(.06,.07,.08,skin,0,-.02,0,head,8);
   const sk=new T.Mesh(new T.SphereGeometry(.13,16,12),skin);sk.scale.set(.92,1.12,1);sk.position.y=.1;head.add(sk);
   const hr=new T.Mesh(new T.SphereGeometry(.135,14,10,0,TAU,0,Math.PI*.55),hair);hr.position.set(0,.12,.02);head.add(hr);
   for(const x of [-.045,.045])box(.025,.025,.01,M(0x1a1410,30),x,.13,-.118,head);
@@ -1441,6 +1455,7 @@ function mpAvatar(st){
     cyl(.085,.07,.44,jeans,0,-.22,0,hp,10);const kn=new T.Group();kn.position.y=-.44;hp.add(kn);
     cyl(.068,.055,.4,jeans,0,-.2,0,kn,10);box(.12,.1,.24,boot,0,-.43,-.04,kn);return {hp,kn}};
   const LL=leg(-.1),RL=leg(.1);
+  const body=new T.Group();while(g.children.length)body.add(g.children[0]);body.scale.setScalar(.88);g.add(body);
   g.traverse(o=>{if(o.isMesh)o.castShadow=true});scene.add(g);
   return {g,vest:chest,jacketMat:jacket,L,R,LL,RL,torso,ph:0,x:0,y:0,z:0,yaw:0,first:true,name:'',col:''}
 }
@@ -1448,7 +1463,7 @@ function mpLabel(a,nm,col){
   a.name=nm;a.col=col;a.jacketMat.color.set(col).convertSRGBToLinear();
   if(a.label){a.g.remove(a.label);a.label.material.map.dispose()}
   const t=canvasTex(256,64,(x,w,h)=>{x.fillStyle='rgba(28,22,17,.8)';x.fillRect(0,8,w,48);x.fillStyle=col;x.fillRect(0,8,6,48);x.font='800 28px Inter,Arial';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#f6efe3';x.fillText(nm,w/2+3,33)});
-  const sp=new T.Sprite(new T.SpriteMaterial({map:t,depthWrite:false,transparent:true,fog:false}));sp.scale.set(1.6,.4,1);sp.position.y=2.35;a.g.add(sp);a.label=sp
+  const sp=new T.Sprite(new T.SpriteMaterial({map:t,depthWrite:false,transparent:true,fog:false}));sp.scale.set(1.1,.275,1);sp.position.y=2.05;a.g.add(sp);a.label=sp
 }
 function mpStep(dt,now){
   if(MP.send&&now-MP.last>100){MP.last=now;MP.send(mpState())}
