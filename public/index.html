@@ -1407,19 +1407,45 @@ function mpSetPeers(list){ // list: [{id,s}] ohne mich
   MP.count=MP.av.size
 }
 function mpAvatar(st){
-  const g=new T.Group(),M=c=>new T.MeshPhongMaterial({color:c,shininess:20});
-  const body=new T.Mesh(new T.CylinderGeometry(.32,.36,1.1,12),M(0x4a4f58));body.position.y=.95;g.add(body);
-  const vest=new T.Mesh(new T.CylinderGeometry(.34,.37,.6,12),M(0xffffff));vest.position.y=1.1;g.add(vest);
-  const head=new T.Mesh(new T.SphereGeometry(.24,14,10),M(0xd9b38c));head.position.y=1.72;g.add(head);
-  const helm=new T.Mesh(new T.SphereGeometry(.27,14,8,0,TAU,0,Math.PI/2),M(0xf2c230));helm.position.y=1.78;g.add(helm);
-  for(const x of [-.14,.14]){const l=new T.Mesh(new T.CylinderGeometry(.11,.11,.45,8),M(0x2b2722));l.position.set(x,.22,0);g.add(l)}
-  const nose=new T.Mesh(new T.BoxGeometry(.12,.06,.12),M(0x2b2722));nose.position.set(0,1.72,-.24);g.add(nose);
+  // Arbeiter in Menschengestalt: Kopf mit Gesicht und Helm, Jacke in Spielerfarbe mit Reflexstreifen,
+  // Arme und Beine an Gelenken, damit sie beim Laufen schwingen.
+  const g=new T.Group(),M=(c,sh)=>new T.MeshPhongMaterial({color:c,shininess:sh||12});
+  const SK=[0xe0b896,0xc99a74,0xa8764f,0x7a5236,0xf0c9a8][Math.floor(Math.random()*5)];
+  const skin=M(SK,8),jeans=M(0x34404f,6),boot=M(0x2a2219,18),glove=M(0x5a4a36,6),refl=M(0xd9dde0,60),hair=M([0x2a1d14,0x4a3020,0x8a6a40,0x1a1a1a][Math.floor(Math.random()*4)],4);
+  const jacket=M(0xffffff,10);
+  const box=(w,h,d,m,x,y,z,par)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);(par||g).add(o);return o};
+  const cyl=(rt,rb,h,m,x,y,z,par,seg)=>{const o=new T.Mesh(new T.CylinderGeometry(rt,rb,h,seg||10),m);o.position.set(x,y,z);(par||g).add(o);return o};
+  // Becken und Oberkörper
+  box(.36,.2,.22,jeans,0,.98,0);
+  const torso=new T.Group();torso.position.y=1.08;g.add(torso);
+  const chest=cyl(.2,.17,.56,jacket,0,.28,0,torso,12);chest.scale.z=.7;
+  box(.42,.05,.3,refl,0,.2,0,torso);box(.38,.05,.28,refl,0,.06,0,torso);
+  box(.3,.08,.2,jacket,0,.6,0,torso); // Kragen/Schultern
+  // Kopf
+  const head=new T.Group();head.position.y=.78;torso.add(head);
+  cyl(.06,.07,.1,skin,0,-.06,0,head,8);
+  const sk=new T.Mesh(new T.SphereGeometry(.13,16,12),skin);sk.scale.set(.92,1.12,1);sk.position.y=.1;head.add(sk);
+  const hr=new T.Mesh(new T.SphereGeometry(.135,14,10,0,TAU,0,Math.PI*.55),hair);hr.position.set(0,.12,.02);head.add(hr);
+  for(const x of [-.045,.045])box(.025,.025,.01,M(0x1a1410,30),x,.13,-.118,head);
+  box(.03,.05,.04,skin,0,.08,-.13,head);
+  for(const x of [-.13,.13])box(.03,.06,.05,skin,x,.1,0,head);
+  const helm=new T.Mesh(new T.SphereGeometry(.155,16,10,0,TAU,0,Math.PI/2),M(0xf2c230,70));helm.position.y=.17;head.add(helm);
+  const brim=cyl(.17,.17,.02,M(0xf2c230,70),0,.17,-.03,head,16);brim.scale.z=1.15;
+  // Arme
+  const arm=x=>{const sh=new T.Group();sh.position.set(x,.52,0);torso.add(sh);
+    cyl(.06,.055,.3,jacket,0,-.15,0,sh,8);const el=new T.Group();el.position.y=-.3;sh.add(el);
+    cyl(.05,.045,.27,jacket,0,-.13,0,el,8);box(.08,.1,.06,glove,0,-.31,0,el);sh.rotation.z=x<0?.08:-.08;return {sh,el}};
+  const L=arm(-.25),R=arm(.25);
+  // Beine
+  const leg=x=>{const hp=new T.Group();hp.position.set(x,.92,0);g.add(hp);
+    cyl(.085,.07,.44,jeans,0,-.22,0,hp,10);const kn=new T.Group();kn.position.y=-.44;hp.add(kn);
+    cyl(.068,.055,.4,jeans,0,-.2,0,kn,10);box(.12,.1,.24,boot,0,-.43,-.04,kn);return {hp,kn}};
+  const LL=leg(-.1),RL=leg(.1);
   g.traverse(o=>{if(o.isMesh)o.castShadow=true});scene.add(g);
-  const a={g,vest,x:0,y:0,z:0,yaw:0,first:true,name:'',col:''};
-  return a
+  return {g,vest:chest,jacketMat:jacket,L,R,LL,RL,torso,ph:0,x:0,y:0,z:0,yaw:0,first:true,name:'',col:''}
 }
 function mpLabel(a,nm,col){
-  a.name=nm;a.col=col;a.vest.material.color.set(col).convertSRGBToLinear();
+  a.name=nm;a.col=col;a.jacketMat.color.set(col).convertSRGBToLinear();
   if(a.label){a.g.remove(a.label);a.label.material.map.dispose()}
   const t=canvasTex(256,64,(x,w,h)=>{x.fillStyle='rgba(28,22,17,.8)';x.fillRect(0,8,w,48);x.fillStyle=col;x.fillRect(0,8,6,48);x.font='800 28px Inter,Arial';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#f6efe3';x.fillText(nm,w/2+3,33)});
   const sp=new T.Sprite(new T.SpriteMaterial({map:t,depthWrite:false,transparent:true,fog:false}));sp.scale.set(1.6,.4,1);sp.position.y=2.35;a.g.add(sp);a.label=sp
@@ -1430,7 +1456,12 @@ function mpStep(dt,now){
     if(a.first){a.x=a.tx;a.y=a.ty;a.z=a.tz;a.yaw=a.tyaw;a.first=false}
     const k=Math.min(1,dt*10);a.x+=(a.tx-a.x)*k;a.y+=(a.ty-a.y)*k;a.z+=(a.tz-a.z)*k;
     let dy=a.tyaw-a.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));a.yaw+=dy*k;
-    a.g.position.set(a.x,a.y,a.z);a.g.rotation.y=a.yaw
+    const ox=a.g.position.x,oz=a.g.position.z;a.g.position.set(a.x,a.y,a.z);a.g.rotation.y=a.yaw;
+    const sp=dt>0?Math.min(8,Math.hypot(a.x-ox,a.z-oz)/dt):0;a.spd=(a.spd||0)+(sp-(a.spd||0))*Math.min(1,dt*8);
+    const amp=Math.min(1,a.spd/4);a.ph+=dt*(2+a.spd*1.6);const sw=Math.sin(a.ph)*.7*amp;
+    a.LL.hp.rotation.x=sw;a.RL.hp.rotation.x=-sw;a.LL.kn.rotation.x=-Math.max(0,-Math.cos(a.ph))*.9*amp;a.RL.kn.rotation.x=-Math.max(0,Math.cos(a.ph))*.9*amp;
+    a.L.sh.rotation.x=-sw*.8;a.R.sh.rotation.x=sw*.8;a.L.el.rotation.x=.35*amp+.12;a.R.el.rotation.x=.35*amp+.12;
+    a.torso.position.y=1.08+Math.abs(Math.cos(a.ph))*.03*amp;a.torso.rotation.y=-sw*.08
   }
   const el=$('online');if(MP.via){el.style.display='block';setText('online',(MP.count+1)+' online')}
 }
