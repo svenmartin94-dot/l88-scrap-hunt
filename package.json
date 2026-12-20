@@ -1,0 +1,9 @@
+{
+  "name": "l88-scrap-hunt-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "L88 Scrap Hunt Spielserver mit Live-Mitspielern",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}

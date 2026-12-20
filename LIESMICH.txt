@@ -1,0 +1,67 @@
+L88 SCRAP HUNT – EIGENER SERVER MIT MITSPIELERN
+================================================
+
+Dieser Ordner ist ein fertiger kleiner Spielserver. Er liefert das Spiel als Webseite aus
+und verbindet alle Spieler live: Ihr seht euch gegenseitig als Figuren mit Namen auf dem Platz.
+Er braucht nur Node.js, keine weiteren Pakete. Er läuft auf Port 8088 und stört
+Minecraft (25565) und GTA/FiveM (30120) nicht.
+
+Was die Mitspieler brauchen: nur den Link, z. B. http://DEINE-SERVER-IP:8088
+Kein Konto, keine Installation.
+
+GEMEINSAMER BERG: Alle graben am selben Berg. Was einer abbaut, verschwindet bei allen.
+Sind alle Sterne gefunden, liefert der Server für alle den nächsten, größeren Berg.
+Der Berg wird in world.json gespeichert und übersteht einen Neustart.
+Taler, Rucksack und Skills hat jeder für sich.
+Ganz neuen Berg von vorne: Server stoppen, world.json löschen, Server starten.
+
+
+A) LINUX-SERVER (vServer / Root-Server mit Debian oder Ubuntu)
+---------------------------------------------------------------
+1. Per SSH einloggen (z. B. mit PuTTY) und Node.js installieren:
+     curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
+     apt install -y nodejs
+2. Diesen Ordner hochladen, z. B. mit WinSCP nach /opt/l88-scrap-hunt-server
+3. Starten:
+     cd /opt/l88-scrap-hunt-server
+     node server.js
+4. Port freigeben (falls eine Firewall läuft):
+     ufw allow 8088/tcp
+5. Dauerhaft laufen lassen, auch nach Neustart (empfohlen):
+     npm install -g pm2
+     pm2 start server.js --name l88
+     pm2 save
+     pm2 startup
+
+
+B) WINDOWS-SERVER
+-----------------
+1. Node.js (LTS) installieren: https://nodejs.org
+2. Diesen Ordner auf den Server kopieren.
+3. Doppelklick auf start.bat
+4. In der Windows-Firewall eine eingehende Regel für TCP-Port 8088 erlauben.
+
+
+TESTEN
+------
+Im Browser öffnen: http://DEINE-SERVER-IP:8088
+Oben in der Mitte steht dann, wie viele Spieler online sind.
+
+Anderen Port nehmen: vor dem Start PORT setzen, z. B.  PORT=9000 node server.js
+(Windows: in start.bat vor "node server.js" die Zeile  set PORT=9000  einfügen)
+
+
+NEUE SPIELVERSION
+-----------------
+Läuft automatisch: Der Server schaut jede Minute auf GitHub
+(svenmartin94-dot/l88-scrap-hunt) nach einer neuen public/index.html und lädt sie.
+Die Spieler sehen dann im Spiel einen Hinweis und laden die Seite neu (F5).
+Ändert sich server.js selbst, muss der Server einmal neu gestartet werden.
+Automatik abschalten: in start.bat vor "node server.js" die Zeile  set AUTOUPDATE=0
+
+
+SCHÖNER LINK MIT DOMAIN (optional)
+----------------------------------
+Mit einer eigenen Domain und HTTPS (z. B. über Caddy oder nginx als Proxy) wird daraus
+z. B. https://scrap.deinedomain.de. Der Server unterstützt das, die Seite verbindet sich
+dann automatisch sicher.
